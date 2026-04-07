@@ -1,5 +1,6 @@
 package ru.golikova.droidquest;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -10,6 +11,8 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class MainActivity extends AppCompatActivity {
+    private boolean mIsDeceiver;  // флаг, подсмотрел ли пользователь ответ
+    private static final int REQUEST_CODE_DECEIT = 0;
     private static final String TAG = "QuestActivity";  // константа для логирования
     private static final String KEY_INDEX = "index";  // ключ для сохранения индекса
 
@@ -21,14 +24,22 @@ public class MainActivity extends AppCompatActivity {
         boolean answerIsTrue = mQuestionBank[mCurrentIndex].isAnswerTrue();
 
         int messageResId;
-        if (userPressedTrue == answerIsTrue) {
-            messageResId = R.string.correct_toast;
+
+        // Если пользователь подсмотрел ответ
+        if (mIsDeceiver) {
+            messageResId = R.string.judgment_toast;
         } else {
-            messageResId = R.string.incorrect_toast;
+            // Обычная проверка ответа
+            if (userPressedTrue == answerIsTrue) {
+                messageResId = R.string.correct_toast;
+            } else {
+                messageResId = R.string.incorrect_toast;
+            }
         }
 
         Toast.makeText(this, messageResId, Toast.LENGTH_SHORT).show();
     }
+
 
 
     private Button mTrueButton;
@@ -39,6 +50,8 @@ public class MainActivity extends AppCompatActivity {
 
     private Question[] mQuestionBank;
     private int mCurrentIndex = 0;
+
+    private Button mDeceitButton;  // новая кнопка
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
@@ -78,6 +91,23 @@ public class MainActivity extends AppCompatActivity {
         Log.d(TAG, "onDestroy() вызван");
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (resultCode != RESULT_OK) {
+            return;
+        }
+
+        // Проверяем код запроса
+        if (requestCode == REQUEST_CODE_DECEIT) {
+            if (data != null) {
+                mIsDeceiver = DeceitActivity.wasAnswerShown(data);
+            }
+        }
+    }
+
+
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
@@ -103,6 +133,19 @@ public class MainActivity extends AppCompatActivity {
         mQuestionTextView = findViewById(R.id.question_text_view);
         mNextButton = findViewById(R.id.next_button);
         mPrevButton = findViewById(R.id.prev_button);
+        mDeceitButton = findViewById(R.id.deceit_button);
+
+        mDeceitButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean answerIsTrue = mQuestionBank[mCurrentIndex].isAnswerTrue();
+                Intent intent = DeceitActivity.newIntent(MainActivity.this, answerIsTrue);
+                startActivityForResult(intent, REQUEST_CODE_DECEIT);  // ожидаем результат
+            }
+        });
+
+
+
 
         if (savedInstanceState != null) {
             mCurrentIndex = savedInstanceState.getInt(KEY_INDEX, 0);
@@ -114,20 +157,22 @@ public class MainActivity extends AppCompatActivity {
         mNextButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Переход к следующему вопросу (циклический)
                 mCurrentIndex = (mCurrentIndex + 1) % mQuestionBank.length;
+                mIsDeceiver = false;  // сбрасываем флаг при смене вопроса
                 updateQuestion();
             }
         });
+
 
         mPrevButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 mCurrentIndex = (mCurrentIndex - 1 + mQuestionBank.length) % mQuestionBank.length;
+                mIsDeceiver = false;  // сбрасываем флаг при смене вопроса
                 updateQuestion();
             }
         });
-        updateQuestion();
+
 
         mTrueButton.setOnClickListener(new View.OnClickListener() {
             @Override
