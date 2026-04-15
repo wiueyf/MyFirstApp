@@ -6,15 +6,6 @@ import java.util.List;
 import java.util.UUID;
 
 public class BookLab {
-    public Book getBook(UUID id) {
-        for (Book book : mBooks) {
-            if (book.getId().equals(id)) {
-                return book;
-            }
-        }
-        return null;
-    }
-
     private static BookLab sBookLab;
     private List<Book> mBooks;
 
@@ -41,5 +32,22 @@ public class BookLab {
 
     public List<Book> getBooks() {
         return mBooks;
+    }
+
+    public Book getBook(UUID id) {
+        for (Book book : mBooks) {
+            if (book.getId().equals(id)) {
+                return book;
+            }
+        }
+        return null;
+    }
+
+    public void addBook(Book book) {
+        mBooks.add(book);
+    }
+
+    public void deleteBook(Book book) {
+        mBooks.remove(book);
     }
 }
