@@ -144,8 +144,9 @@ public class BookFragment extends Fragment {
     @Override
     public void onPause() {
         super.onPause();
-        Log.d(TAG, "onPause() вызван");
+        BookLab.get(getActivity()).updateBook(mBook);
     }
+
 
     @Override
     public void onStop() {

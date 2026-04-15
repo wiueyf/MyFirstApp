@@ -85,17 +85,15 @@ public class BookListFragment extends Fragment {
     private void updateUI() {
         BookLab bookLab = BookLab.get(getActivity());
         List<Book> books = bookLab.getBooks();
-
         if (mAdapter == null) {
             mAdapter = new BookAdapter(books);
             mBookRecyclerView.setAdapter(mAdapter);
         } else {
             mAdapter.setBooks(books);
-            mAdapter.notifyDataSetChanged();
         }
-
         updateSubtitle();
     }
+
 
     private void updateSubtitle() {
         BookLab bookLab = BookLab.get(getActivity());
@@ -141,6 +139,10 @@ public class BookListFragment extends Fragment {
 
     private class BookAdapter extends RecyclerView.Adapter<BookHolder> {
         private List<Book> mBooks;
+        public void setBooks(List<Book> books) {
+            mBooks = books;
+            notifyDataSetChanged();
+        }
 
         public BookAdapter(List<Book> books) {
             mBooks = books;
@@ -163,8 +165,6 @@ public class BookListFragment extends Fragment {
             return mBooks.size();
         }
 
-        public void setBooks(List<Book> books) {
-            mBooks = books;
-        }
+
     }
 }
