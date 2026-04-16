@@ -1,10 +1,14 @@
 package ru.golikova.bookdepository;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.format.DateFormat;
@@ -19,12 +23,16 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
+import java.io.File;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
@@ -37,14 +45,41 @@ public class BookFragment extends Fragment {
     private static final String ARG_BOOK_ID = "book_id";
     private static final String DIALOG_DATE = "DialogDate";
     private static final int REQUEST_DATE = 0;
+    private static final int REQUEST_PHOTO = 1; // Новый код запроса для камеры
     private static final String TAG = "BookFragment";
 
     private Book mBook;
+    private File mPhotoFile;
     private EditText mTitleField;
     private CheckBox mReadedCheckBox;
     private TextView mDateTextView;
     private Button mReportButton;
-    private Button mBrowserButton;
+    private ImageButton mPhotoButton; // Кнопка камеры
+    private ImageView mPhotoView; // ImageView для отображения фото
+
+    private static final int REQUEST_CAMERA_PERMISSION = 2;
+
+    private void requestCameraPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA},
+                    REQUEST_CAMERA_PERMISSION);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        if (requestCode == REQUEST_CAMERA_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                // Разрешение получено, обновляем UI
+                updatePhotoView();
+            } else {
+                Toast.makeText(getActivity(),
+                        "Для добавления фото требуется разрешение на камеру",
+                        Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
 
     private String getBookReport() {
         String readedString;
@@ -74,91 +109,82 @@ public class BookFragment extends Fragment {
         super.onCreate(savedInstanceState);
         UUID bookId = (UUID) getArguments().getSerializable(ARG_BOOK_ID);
         mBook = BookLab.get(getActivity()).getBook(bookId);
-        setHasOptionsMenu(true);
+        mPhotoFile = BookLab.get(getActivity()).getPhotoFile(mBook);
     }
 
+
     @Override
-    public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+    public View onCreateView(LayoutInflater inflater, ViewGroup container,
+                             Bundle savedInstanceState) {
         View v = inflater.inflate(R.layout.fragment_book, container, false);
 
-        mReportButton = v.findViewById(R.id.book_report);
-        mReportButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(Intent.ACTION_SEND);
-                intent.setType("text/plain");
-                intent.putExtra(Intent.EXTRA_TEXT, getBookReport());
-                intent.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.book_report_subject));
-
-                PackageManager packageManager = getActivity().getPackageManager();
-                if (intent.resolveActivity(packageManager) != null) {
-                    Intent chooserIntent = Intent.createChooser(intent, getString(R.string.send_report));
-                    startActivity(chooserIntent);
-                } else {
-                    Toast.makeText(getActivity(), "Нет приложений для отправки сообщений", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-
-        mBrowserButton = v.findViewById(R.id.book_browser);
-        mBrowserButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String bookTitle = mBook.getTitle();
-                if (!bookTitle.isEmpty()) {
-                    try {
-                        URL searchUrl = new URL("https://www.google.com/search?q=" + bookTitle);
-                        Uri webpage = Uri.parse(searchUrl.toString());
-                        Intent intent = new Intent(Intent.ACTION_VIEW, webpage);
-                        startActivity(intent);
-                    } catch (Exception e) {
-                        Toast.makeText(getActivity(), "Ошибка", Toast.LENGTH_SHORT).show();
-                    }
-                } else {
-                    Toast.makeText(getActivity(), "Введите название книги", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-
         mTitleField = v.findViewById(R.id.book_title);
+        mReadedCheckBox = v.findViewById(R.id.book_reader);
+        mDateTextView = v.findViewById(R.id.book_date);
+        mReportButton = v.findViewById(R.id.book_report);
+        mPhotoButton = v.findViewById(R.id.book_camera);
+        mPhotoView = v.findViewById(R.id.book_photo);
+
         mTitleField.setText(mBook.getTitle());
         mTitleField.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 mBook.setTitle(s.toString());
             }
-
             @Override
             public void afterTextChanged(Editable s) {}
         });
 
-        mDateTextView = v.findViewById(R.id.book_date);
-        updateDate();
+        final Intent captureImage = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        PackageManager packageManager = getActivity().getPackageManager();
+        boolean canTakePhoto = mPhotoFile != null && captureImage.resolveActivity(packageManager) != null;
 
-        mDateTextView.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                FragmentManager manager = getFragmentManager();
-                DatePickerFragment dialog = DatePickerFragment.newInstance(mBook.getDate());
-                dialog.setTargetFragment(BookFragment.this, REQUEST_DATE);
-                dialog.show(manager, DIALOG_DATE);
+        if (canTakePhoto) {
+            Uri uri;
+            if (Build.VERSION.SDK_INT < 24) {
+                uri = Uri.fromFile(mPhotoFile);
+            } else {
+                uri = FileProvider.getUriForFile(getActivity(),
+                        getActivity().getPackageName() + ".provider", mPhotoFile);
             }
-        });
+            captureImage.putExtra(MediaStore.EXTRA_OUTPUT, uri);
 
-        mReadedCheckBox = v.findViewById(R.id.book_readed);
-        mReadedCheckBox.setChecked(mBook.isReaded());
-        mReadedCheckBox.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                mBook.setReaded(isChecked);
-            }
-        });
+            mPhotoButton.setOnClickListener(v13 -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                        getActivity().checkSelfPermission(Manifest.permission.CAMERA)
+                                != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST_CAMERA_PERMISSION);
+                } else {
+                    startActivityForResult(captureImage, REQUEST_PHOTO);
+                }
+            });
+        } else {
+            mPhotoButton.setEnabled(false);
+        }
+
+        updatePhotoView();
 
         return v;
     }
+    private void updatePhotoView() {
+        if (mPhotoFile == null || !mPhotoFile.exists()) {
+            mPhotoView.setImageDrawable(null);
+        } else {
+            Bitmap bitmap = PictureUtils.getScaledBitmap(
+                    mPhotoFile.getPath(), getActivity());
+            mPhotoView.setImageBitmap(bitmap);
+        }
+        mPhotoView.setOnClickListener(v -> {
+            if (mPhotoFile != null && mPhotoFile.exists()) {
+                ZoomDialogFragment.newInstance(mPhotoFile.getPath())
+                        .show(getFragmentManager(), "ZoomDialog");
+            }
+        });
+    }
+
+
 
     private void updateDate() {
         SimpleDateFormat sdf = new SimpleDateFormat("dd.MM.yyyy", Locale.getDefault());
@@ -174,8 +200,12 @@ public class BookFragment extends Fragment {
             Date date = (Date) data.getSerializableExtra(DatePickerFragment.EXTRA_DATE);
             mBook.setDate(date);
             updateDate();
+        } else if (requestCode == REQUEST_PHOTO) {
+            // Обновляем отображение фото после создания снимка
+            updatePhotoView();
         }
     }
+
 
     @Override
     public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
