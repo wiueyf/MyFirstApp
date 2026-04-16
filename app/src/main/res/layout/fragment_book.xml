@@ -2,7 +2,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    xmlns:tools="http://schemas.android.com/tools"
     android:orientation="vertical"
     android:padding="16dp">
 
@@ -28,18 +27,37 @@
         android:textSize="14sp"
         android:textColor="@android:color/darker_gray"/>
 
-    <TextView
+    <Button
         android:id="@+id/book_date"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="16sp"
         android:layout_marginBottom="16dp"
-        tools:text="01.01.2024"/>
+        android:text="01.01.2024" />
 
     <CheckBox
         android:id="@+id/book_readed"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Прочитана"
-        android:textSize="16sp"/>
+        android:textSize="16sp"
+        android:layout_marginBottom="16dp" />
+
+    <Button
+        android:id="@+id/book_report"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/book_report_text"
+        android:drawableLeft="@android:drawable/ic_menu_send"
+        android:padding="12dp" />
+
+    <Button
+        android:id="@+id/book_browser"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/open_in_browser"
+        android:drawableLeft="@android:drawable/ic_menu_search"
+        android:padding="12dp" />
+
 </LinearLayout>
+

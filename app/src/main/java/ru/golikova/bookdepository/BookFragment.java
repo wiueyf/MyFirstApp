@@ -2,9 +2,12 @@ package ru.golikova.bookdepository;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.format.DateFormat;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -12,14 +15,18 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
+import java.net.URL;
+import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -36,6 +43,23 @@ public class BookFragment extends Fragment {
     private EditText mTitleField;
     private CheckBox mReadedCheckBox;
     private TextView mDateTextView;
+    private Button mReportButton;
+    private Button mBrowserButton;
+
+    private String getBookReport() {
+        String readedString;
+        if (mBook.isReaded()) {
+            readedString = getString(R.string.book_report_readed);
+        } else {
+            readedString = getString(R.string.book_report_unreaded);
+        }
+        String dateString = DateFormat.getDateFormat(getActivity()).format(mBook.getDate());
+        String report = getString(R.string.book_report,
+                mBook.getTitle(),
+                dateString,
+                readedString);
+        return report;
+    }
 
     public static BookFragment newInstance(UUID bookId) {
         Bundle args = new Bundle();
@@ -56,6 +80,45 @@ public class BookFragment extends Fragment {
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View v = inflater.inflate(R.layout.fragment_book, container, false);
+
+        mReportButton = v.findViewById(R.id.book_report);
+        mReportButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType("text/plain");
+                intent.putExtra(Intent.EXTRA_TEXT, getBookReport());
+                intent.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.book_report_subject));
+
+                PackageManager packageManager = getActivity().getPackageManager();
+                if (intent.resolveActivity(packageManager) != null) {
+                    Intent chooserIntent = Intent.createChooser(intent, getString(R.string.send_report));
+                    startActivity(chooserIntent);
+                } else {
+                    Toast.makeText(getActivity(), "Нет приложений для отправки сообщений", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+
+        mBrowserButton = v.findViewById(R.id.book_browser);
+        mBrowserButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String bookTitle = mBook.getTitle();
+                if (!bookTitle.isEmpty()) {
+                    try {
+                        URL searchUrl = new URL("https://www.google.com/search?q=" + bookTitle);
+                        Uri webpage = Uri.parse(searchUrl.toString());
+                        Intent intent = new Intent(Intent.ACTION_VIEW, webpage);
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        Toast.makeText(getActivity(), "Ошибка", Toast.LENGTH_SHORT).show();
+                    }
+                } else {
+                    Toast.makeText(getActivity(), "Введите название книги", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
 
         mTitleField = v.findViewById(R.id.book_title);
         mTitleField.setText(mBook.getTitle());
@@ -113,6 +176,7 @@ public class BookFragment extends Fragment {
             updateDate();
         }
     }
+
     @Override
     public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
         super.onCreateOptionsMenu(menu, inflater);
@@ -146,7 +210,6 @@ public class BookFragment extends Fragment {
         super.onPause();
         BookLab.get(getActivity()).updateBook(mBook);
     }
-
 
     @Override
     public void onStop() {
